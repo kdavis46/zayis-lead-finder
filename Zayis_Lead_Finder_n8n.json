@@ -1,0 +1,334 @@
+{
+  "name": "Zayis Lead Finder - Fulton, Clayton, Coweta, Henry",
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Lead Finder Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Zayis Lead Finder",
+        "formDescription": "Pick a county and business types. Leads are scored for automation fit and written to your Zayis Leads Google Sheet.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "County",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "All four counties"
+                  },
+                  {
+                    "option": "Fulton"
+                  },
+                  {
+                    "option": "Clayton"
+                  },
+                  {
+                    "option": "Coweta"
+                  },
+                  {
+                    "option": "Henry"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Business types",
+              "fieldType": "dropdown",
+              "multiselect": true,
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "All business types"
+                  },
+                  {
+                    "option": "Dentists"
+                  },
+                  {
+                    "option": "Orthodontists"
+                  },
+                  {
+                    "option": "Chiropractors"
+                  },
+                  {
+                    "option": "Med spas"
+                  },
+                  {
+                    "option": "Hair salons & barbers"
+                  },
+                  {
+                    "option": "Veterinarians"
+                  },
+                  {
+                    "option": "HVAC"
+                  },
+                  {
+                    "option": "Plumbers"
+                  },
+                  {
+                    "option": "Roofers"
+                  },
+                  {
+                    "option": "Pool services"
+                  },
+                  {
+                    "option": "Landscaping & lawn"
+                  },
+                  {
+                    "option": "Pest control"
+                  },
+                  {
+                    "option": "Cleaning services"
+                  },
+                  {
+                    "option": "Auto repair"
+                  },
+                  {
+                    "option": "Churches"
+                  },
+                  {
+                    "option": "Daycares"
+                  },
+                  {
+                    "option": "Gyms & fitness studios"
+                  },
+                  {
+                    "option": "Law firms"
+                  },
+                  {
+                    "option": "Accounting & tax prep"
+                  },
+                  {
+                    "option": "Insurance agencies"
+                  },
+                  {
+                    "option": "Property management"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a2",
+      "name": "Monthly Full Sweep",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Build Search Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// ===== ZAYIS LEAD FINDER: search plan =====\n// Cities/communities searched in each county. Add or remove freely.\nconst COUNTIES = {\n  'Fulton': ['Atlanta','Sandy Springs','Roswell','Johns Creek','Alpharetta','Milton','South Fulton','East Point','College Park','Union City','Fairburn','Palmetto','Hapeville','Chattahoochee Hills','Mountain Park'],\n  'Clayton': ['Jonesboro','Forest Park','Riverdale','Morrow','Lake City','Lovejoy','Rex','Ellenwood'],\n  'Coweta': ['Newnan','Senoia','Sharpsburg','Grantville','Moreland','Turin','Haralson'],\n  'Henry': ['McDonough','Stockbridge','Hampton','Locust Grove']\n};\n\n// Niches: search phrase + which Zayis automation to lead with + fit weight (1-3)\nconst NICHES = {\n  'Dentists':            { q: 'dentist',                 lead: 'Appointment Reminders & No-Show Rebooking', w: 3 },\n  'Orthodontists':       { q: 'orthodontist',            lead: 'Appointment Reminders & No-Show Rebooking', w: 3 },\n  'Chiropractors':       { q: 'chiropractor',            lead: 'Appointment Reminders & No-Show Rebooking', w: 3 },\n  'Med spas':            { q: 'med spa',                 lead: 'Appointment Reminders & No-Show Rebooking', w: 3 },\n  'Hair salons & barbers': { q: 'hair salon',            lead: 'Appointment Reminders & No-Show Rebooking', w: 2 },\n  'Veterinarians':       { q: 'veterinarian',            lead: 'Appointment Reminders & No-Show Rebooking', w: 2 },\n  'HVAC':                { q: 'HVAC contractor',         lead: 'Missed-Call Text-Back & Speed-to-Lead',     w: 3 },\n  'Plumbers':            { q: 'plumber',                 lead: 'Missed-Call Text-Back & Speed-to-Lead',     w: 3 },\n  'Roofers':             { q: 'roofing contractor',      lead: 'Missed-Call Text-Back & Speed-to-Lead',     w: 3 },\n  'Pool services':       { q: 'pool service',            lead: 'Missed-Call Text-Back & Speed-to-Lead',     w: 3 },\n  'Landscaping & lawn':  { q: 'landscaping company',     lead: 'Missed-Call Text-Back & Speed-to-Lead',     w: 2 },\n  'Pest control':        { q: 'pest control',            lead: 'Missed-Call Text-Back & Speed-to-Lead',     w: 2 },\n  'Cleaning services':   { q: 'house cleaning service',  lead: 'Lead Capture & Follow-Up Nurture',          w: 2 },\n  'Auto repair':         { q: 'auto repair shop',        lead: 'Review Request & Reputation Engine',        w: 2 },\n  'Churches':            { q: 'church',                  lead: 'Lead Capture & Follow-Up Nurture',          w: 2 },\n  'Daycares':            { q: 'daycare',                 lead: 'Lead Capture & Follow-Up Nurture',          w: 2 },\n  'Gyms & fitness studios': { q: 'fitness studio',       lead: 'Lead Capture & Follow-Up Nurture',          w: 2 },\n  'Law firms':           { q: 'law firm',                lead: 'Missed-Call Text-Back & Speed-to-Lead',     w: 2 },\n  'Accounting & tax prep': { q: 'tax preparation',       lead: 'Invoice & Payment Reminders',               w: 2 },\n  'Insurance agencies':  { q: 'insurance agency',        lead: 'Lead Capture & Follow-Up Nurture',          w: 1 },\n  'Property management': { q: 'property management company', lead: 'Invoice & Payment Reminders',          w: 1 }\n};\n\nconst input = ($input.first() && $input.first().json) || {};\n// Form run uses the picks; the monthly schedule run (no fields) sweeps everything.\nlet counties = input['County'];\nif (!counties || counties === 'All four counties') counties = Object.keys(COUNTIES);\nif (!Array.isArray(counties)) counties = [counties];\n\nlet niches = input['Business types'];\nif (typeof niches === 'string') { try { niches = JSON.parse(niches); } catch (e) { niches = [niches]; } }\nif (!Array.isArray(niches) || niches.length === 0 || niches.includes('All business types')) niches = Object.keys(NICHES);\nniches = niches.filter(n => NICHES[n]);\n\nconst out = [];\nfor (const county of counties) {\n  for (const city of (COUNTIES[county] || [])) {\n    for (const niche of niches) {\n      out.push({ json: {\n        county, city, niche,\n        leadAutomation: NICHES[niche].lead,\n        nicheWeight: NICHES[niche].w,\n        textQuery: NICHES[niche].q + ' in ' + city + ', GA'\n      }});\n    }\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Google Places Text Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "https://places.googleapis.com/v1/places:searchText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Goog-FieldMask",
+              "value": "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ textQuery: $json.textQuery, pageSize: 20, regionCode: 'US', languageCode: 'en' }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1500
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a5",
+      "name": "Verify County, Dedupe & Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// ===== ZAYIS LEAD FINDER: verify county, dedupe, score =====\nconst queries = $('Build Search Queries').all();\nconst seen = new Map();\nconst today = new Date().toISOString().slice(0, 10);\n\n$input.all().forEach((item, i) => {\n  const q = (queries[i] && queries[i].json) || {};\n  const places = (item.json && item.json.places) || [];\n  for (const p of places) {\n    if (!p.id || seen.has(p.id)) continue;\n    if (p.businessStatus && p.businessStatus !== 'OPERATIONAL') continue;\n\n    // Keep only places truly inside the target county (city names spill across lines)\n    const comps = p.addressComponents || [];\n    const countyComp = comps.find(c => (c.types || []).includes('administrative_area_level_2'));\n    const countyName = countyComp ? String(countyComp.longText || '').replace(/ County$/i, '') : '';\n    if (countyName && countyName.toLowerCase() !== String(q.county || '').toLowerCase()) continue;\n    const cityComp = comps.find(c => (c.types || []).includes('locality'));\n\n    const phone = p.nationalPhoneNumber || '';\n    const website = p.websiteUri || '';\n    const rating = typeof p.rating === 'number' ? p.rating : null;\n    const reviews = typeof p.userRatingCount === 'number' ? p.userRatingCount : 0;\n\n    // ---- Automation-opportunity score (0-100) ----\n    let score = 0;\n    const angles = [];\n    score += (q.nicheWeight || 1) * 10;                       // niche fit: 10-30\n    if (phone) score += 15; else angles.push('No public phone - lower priority');\n    if (reviews >= 10 && reviews <= 250) score += 15;         // established, not a big chain\n    else if (reviews > 250) score += 5;\n    if (reviews < 50) { score += 15; angles.push('Only ' + reviews + ' Google reviews -> Review Request Engine'); }\n    if (rating !== null && rating < 4.3) { score += 15; angles.push('Rating ' + rating + ' -> Reputation repair + review requests'); }\n    if (!website) { score += 10; angles.push('No website -> Lead Capture form + Missed-Call Text-Back'); }\n    else score += 5;\n    if (/facebook\\.com|instagram\\.com|linktr\\.ee/i.test(website)) { score += 5; angles.push('Website is a social page -> Lead Capture'); }\n    angles.unshift('Lead with: ' + q.leadAutomation);\n    score = Math.min(100, score);\n    const tier = score >= 70 ? 'Hot' : score >= 50 ? 'Warm' : 'Cool';\n\n    seen.set(p.id, {\n      'Place ID': p.id,\n      'Business Name': (p.displayName && p.displayName.text) || '',\n      'Niche': q.niche || '',\n      'County': q.county || countyName,\n      'City': (cityComp && cityComp.longText) || q.city || '',\n      'Address': p.formattedAddress || '',\n      'Phone': phone,\n      'Website': website,\n      'Google Rating': rating === null ? '' : rating,\n      'Review Count': reviews,\n      'Maps Link': p.googleMapsUri || '',\n      'Lead Score': score,\n      'Tier': tier,\n      'Recommended Automation': q.leadAutomation || '',\n      'Pitch Angle': angles.join(' | '),\n      'Last Seen': today\n    });\n  }\n});\n\nconst rows = [...seen.values()].sort((a, b) => b['Lead Score'] - a['Lead Score']);\nreturn rows.map(r => ({ json: r }));"
+      }
+    },
+    {
+      "id": "a6",
+      "name": "Save to Zayis Leads Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        100
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "PASTE_YOUR_GOOGLE_SHEET_URL_HERE"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Place ID"
+          ],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n1",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ],
+      "parameters": {
+        "width": 620,
+        "height": 380,
+        "color": 5,
+        "content": "## Zayis Lead Finder: setup (about 15 min)\n1. **Google Cloud**: enable **Places API (New)**, create an API key, restrict it to Places API.\n2. **n8n credential**: on *Google Places Text Search*, create a **Header Auth** credential. Name: `X-Goog-Api-Key`, Value: your key.\n3. **Sheet**: import *Zayis_Leads_Sheet_Template.csv* into Google Sheets, rename the tab to **Leads**, paste its URL into *Save to Zayis Leads Sheet* and connect Google Sheets OAuth.\n4. Test a narrow form search before activating the monthly schedule. Check billing, quotas and permitted data use. A full sweep plans 714 requests. Restrict form access."
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Scoring",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -420
+      ],
+      "parameters": {
+        "width": 460,
+        "height": 380,
+        "color": 4,
+        "content": "## How leads are scored (0-100)\n- **Niche fit** (10-30): appointment and urgent-call niches score highest\n- **Has phone** +15\n- **10-250 reviews** +15 (established, not a chain)\n- **Under 50 reviews** +15 → pitch Review Engine\n- **Rating under 4.3** +15 → pitch Reputation repair\n- **No website** +10 / social page as website +5 → pitch Lead Capture\n\n**Hot** 70+ · **Warm** 50-69 · **Cool** under 50\n\nKnown county mismatches and explicitly non-operational places are skipped. Review missing county or status data manually. More than 250 reviews earns 5 points. A website earns 5, plus 5 for selected social links."
+      }
+    }
+  ],
+  "connections": {
+    "Lead Finder Form": {
+      "main": [
+        [
+          {
+            "node": "Build Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monthly Full Sweep": {
+      "main": [
+        [
+          {
+            "node": "Build Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Search Queries": {
+      "main": [
+        [
+          {
+            "node": "Google Places Text Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Places Text Search": {
+      "main": [
+        [
+          {
+            "node": "Verify County, Dedupe & Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify County, Dedupe & Score": {
+      "main": [
+        [
+          {
+            "node": "Save to Zayis Leads Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
