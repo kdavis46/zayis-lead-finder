@@ -4,6 +4,19 @@
 
 [Workflow JSON](Zayis_Lead_Finder_n8n.json) · [Sheet template](Zayis_Leads_Sheet_Template.csv) · [Offline demo](demo.cjs) · [Karl Davis’s portfolio](https://github.com/kdavis46)
 
+## From search to review
+
+```mermaid
+flowchart TD
+    A[Choose territory and industry] --> B[Build search queries]
+    B --> C[Google Places]
+    C --> D[Check county and business status]
+    D --> E[Remove duplicate Place IDs]
+    E --> F[Score and rank prospects]
+    F --> G[Update Google Sheets]
+    G --> H[Human review]
+```
+
 ## A one-minute example
 
 Select **Fulton** and **Insurance agencies**. The workflow generates 15 searches, one per community. It looks for businesses that might benefit from lead capture and follow-up automation.
